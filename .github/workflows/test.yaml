@@ -114,7 +114,7 @@ jobs:
           helm uninstall ${{ matrix.release }} -n ${{ matrix.namespace }} --wait --timeout=120s 2>/dev/null || true
           kubectl delete ns ${{ matrix.namespace }} --wait=true --timeout=120s --ignore-not-found=true 2>/dev/null || true
           kubectl delete priorityclass ${{ matrix.release }}-job-priority --ignore-not-found=true 2>/dev/null || true
-          time helm install --create-namespace -n ${{ matrix.namespace }} ${{ matrix.release }} ./galaxy \
+          time helm install -n ${{ matrix.namespace }} ${{ matrix.release }} ./galaxy \
             --set persistence.accessMode="ReadWriteOnce" \
             --set resources.requests.memory=0Mi,resources.requests.cpu=0m \
             --set refdata.enabled=false \

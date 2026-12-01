@@ -84,7 +84,9 @@ webHandlers:
     enabled: true
     initialDelaySeconds: 30
     periodSeconds: 5
-    failureThreshold: 80
+    # Galaxy 26.1 loads the toolbox slowly enough that first boot can exceed
+    # 7 minutes; revisit (was 80) once the chart moves to Galaxy 26.2.
+    failureThreshold: 160
     timeoutSeconds: 5
   readinessProbe:
     enabled: true

@@ -15,9 +15,6 @@ jobs:
   linting:
     runs-on: gcp-runner
     steps:
-      - name: Install Kubectl
-        run: curl -LO "https://storage.googleapis.com/kubernetes-release/release/$(curl -s https://storage.googleapis.com/kubernetes-release/release/stable.txt)/bin/linux/amd64/kubectl" && chmod +x ./kubectl && sudo mv ./kubectl /usr/local/bin/kubectl && kubectl version || true
-
       - name: Install Helm
         id: install-helm
         run: |
@@ -91,50 +88,27 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Start k8s locally
-        uses: jupyterhub/action-k3s-helm@v4
-        with:
-          k3s-version: v1.34.7+k3s1 # releases:  https://github.com/k3s-io/k3s/tags
-          metrics-enabled: false
-          traefik-enabled: false
+      # gcp-runner pods share the runner host's cluster through a restricted,
+      # pre-mounted kubeconfig. Cluster-wide components (the CNI and
+      # galaxy-deps) need cluster-admin, so the runner's admins install and
+      # upgrade them; CI only uses them.
+      - name: Configure access to the runner's k8s cluster
+        run: |
+          mkdir -p ~/.kube
+          cp /etc/rancher/k3s/k3s.yaml ~/.kube/config
+          chmod 600 ~/.kube/config
+          echo "KUBECONFIG=$HOME/.kube/config" >> "$GITHUB_ENV"
       - name: Verify function of k8s, kubectl, and helm
         run: |
-          echo "kubeconfig: $KUBECONFIG"
           kubectl version
           kubectl get pods --all-namespaces
-
           helm version
-          helm list
-      - name: Helm repo add galaxy
+      - name: Wait for galaxy-deps
         run: |
-          helm repo add galaxy https://github.com/CloudVE/helm-charts/raw/master --force-update
-          helm repo update galaxy
-      - name: Helm install galaxy-helm-deps
-        run: |
-          time bash -c '
-            TARGET_CHART="galaxy-deps-$(helm search repo galaxy/galaxy-deps -o json | jq -r ".[0].version")"
-            echo "Target galaxy-deps chart: ${TARGET_CHART}"
-            for attempt in $(seq 1 60); do
-              RELEASE_JSON=$(helm list --all -n galaxy-deps -f "^galaxy-deps$" -o json 2>/dev/null || echo "[]")
-              STATUS=$(echo "$RELEASE_JSON" | jq -r ".[0].status // \"\"")
-              INSTALLED_CHART=$(echo "$RELEASE_JSON" | jq -r ".[0].chart // \"\"")
-              if [[ "$STATUS" == "deployed" && "$INSTALLED_CHART" == "$TARGET_CHART" ]]; then
-                echo "galaxy-deps is already deployed with ${INSTALLED_CHART}"
-                exit 0
-              elif [[ "$STATUS" == pending-* ]]; then
-                echo "Another job is currently installing/upgrading galaxy-deps (status=${STATUS}); waiting 10s..."
-                sleep 10
-                continue
-              fi
-              if helm upgrade --install --create-namespace --wait -n "galaxy-deps" "galaxy-deps" galaxy/galaxy-deps \
-                --set cvmfs.cvmfscsi.cache.alien.enabled=false --timeout=1200s; then
-                exit 0
-              fi
-              echo "Concurrent galaxy-deps operation detected; retrying in 10s..."
-              sleep 10
-            done
-            exit 1
-          '
+          kubectl get csidriver cvmfs.csi.cern.ch
+          kubectl wait deployment --all -n galaxy-deps \
+            --for=condition=Available --timeout=300s
+          kubectl get pods -n galaxy-deps
       - name: Helm install Galaxy (${{ matrix.mode }})
         run: |
           helm uninstall ${{ matrix.release }} -n ${{ matrix.namespace }} --wait --timeout=120s 2>/dev/null || true

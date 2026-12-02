@@ -7,8 +7,8 @@ metadata:
   name: {{ include "galaxy-postgresql.fullname" . }}
   namespace: {{ .Release.Namespace }}
 spec:
-  instances: {{ default "1" .Values.postgresql.instances }}
-  {{- if or (not .Values.postgresql.instances) (eq (toString .Values.postgresql.instances) "1") }}
+  instances: {{ .Values.postgresql.instances }}
+  {{- if eq (int .Values.postgresql.instances) 1 }}
   enablePDB: false
   {{- end }}
   bootstrap:

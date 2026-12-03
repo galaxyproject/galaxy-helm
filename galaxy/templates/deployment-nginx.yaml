@@ -11,6 +11,10 @@ metadata:
 {{- end }}
 spec:
   replicas: {{ .Values.webHandlers.replicaCount }}
+  {{- with .Values.webHandlers.strategy }}
+  strategy:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
   selector:
     matchLabels:
       {{- include "galaxy.selectorLabels" $ | nindent 6 }}
@@ -30,6 +34,9 @@ spec:
       serviceAccountName: {{ include "galaxy.serviceAccountName" . }}
       securityContext:
         fsGroup: {{ .Values.securityContext.fsGroup }}
+        {{- with .Values.securityContext.fsGroupChangePolicy }}
+        fsGroupChangePolicy: {{ . }}
+        {{- end }}
       {{- if .Values.webHandlers.podSpecExtra -}}
         {{- tpl (toYaml .Values.webHandlers.podSpecExtra) . | nindent 6 }}
       {{- end }}

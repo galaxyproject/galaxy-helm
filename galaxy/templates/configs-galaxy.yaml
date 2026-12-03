@@ -14,6 +14,17 @@ data:
 {{- end }}
   {{- range $key, $entry := .Values.configs -}}
   {{- if $entry -}}
+  {{- /* Supply the published store only when the chart delivers its tool conf.
+       Copy first so rendering does not mutate .Values (including secret configs). */ -}}
+  {{- $entry = deepCopy $entry -}}
+  {{- if and (eq $key "galaxy.yml") (kindIs "map" $entry) -}}
+    {{- $galaxy := get $entry "galaxy" -}}
+    {{- if and (kindIs "map" $galaxy) $galaxy.use_cached_toolbox $.Values.setupJob.downloadToolConfs.enabled -}}
+      {{- $cloud := dict "external_store_directory" (printf "%s/config/tool_source_store" (trimSuffix "/" $.Values.setupJob.downloadToolConfs.volume.mountPath)) "read_only" true -}}
+      {{- $stores := mergeOverwrite (dict "cvmfs_cloud" $cloud) (deepCopy (default (dict) $galaxy.tool_source_stores)) -}}
+      {{- $_ := set $galaxy "tool_source_stores" $stores -}}
+    {{- end -}}
+  {{- end -}}
   {{- $key | nindent 2 -}}: |
   {{- /* Don't call toYaml on string objects, only on maps or other complex objects. */}}
   {{- $isStringObject := (kindIs "string" $entry) -}}

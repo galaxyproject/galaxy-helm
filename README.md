@@ -633,15 +633,20 @@ See the `example` cron job included in the `values.yaml` file for a full example
 ## JavaScript expression tools
 
 If a Galaxy expression tool reports that Node.js is missing, check the image
-used by its job destination. The JavaScript runtime must be available on that
-job's `PATH`; installing it only in the web container may not help when the
-destination uses a separate container.
+used by its job destination. Galaxy looks for `node` or `nodejs` on the job's
+`PATH`. Jobs in Kubernetes run in separate pods, so modifying an already
+running web pod does not change the job image.
 
-Build the job image from the Galaxy release used by your deployment and add
-Node.js to that image. Keep Galaxy and its Python environment in place so the
-job can still run the Galaxy expression evaluator. Select the resulting image
-in the job destination, or use the chart's `image.repository` and `image.tag`
-values if the job runs in the chart-managed Galaxy container.
+To supply the runtime, extend the Galaxy image for the release you deploy and
+add Node.js while retaining Galaxy and its Python environment. Set
+`image.repository` and `image.tag` to that custom image when the job uses the
+chart's default Galaxy container. The chart uses those values in the TPV
+dispatcher's `docker_default_container_id` and in local rules under
+`jobs.rules.tpv_rules_local.yml`.
+
+If a custom TPV destination supplies a different image, set
+`docker_container_id_override` in that destination's parameters instead of
+relying on the chart default.
 
 ## Upgrading
 

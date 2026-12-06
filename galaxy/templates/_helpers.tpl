@@ -444,3 +444,25 @@ parentRefs:
     namespace: {{ .Release.Namespace }}
 {{- end }}
 {{- end -}}
+
+{{/*
+Pod scheduling fields (nodeSelector, affinity, tolerations) for a pod spec.
+Takes a list of the chart values and the component's values. A non-empty
+component value replaces the chart-wide one. A field the component sets in
+podSpecExtra is left out, since podSpecExtra is rendered into the same spec.
+*/}}
+{{- define "galaxy.podScheduling" -}}
+{{- $values := index . 0 -}}
+{{- $component := index . 1 -}}
+{{- $podSpecExtra := $component.podSpecExtra | default dict -}}
+{{- $scheduling := dict -}}
+{{- range $field := list "nodeSelector" "affinity" "tolerations" -}}
+{{- $value := index $component $field | default (index $values $field) -}}
+{{- if and $value (not (hasKey $podSpecExtra $field)) -}}
+{{- $_ := set $scheduling $field $value -}}
+{{- end -}}
+{{- end -}}
+{{- with $scheduling -}}
+{{- toYaml . -}}
+{{- end -}}
+{{- end -}}

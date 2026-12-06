@@ -336,7 +336,9 @@ Galaxy defines three handler types: `jobHandlers`, `webHandlers`, and
 | `annotations`    | Dictionary of annotations to add to this handler's metadata at the deployment level   |
 | `podAnnotations` | Dictionary of annotations to add to this handler's metadata at the pod level |
 | `podSpecExtra`   | Dictionary to add to this handler's pod template under `spec` |
-| `nodeSelector`   | Node labels required by this handler. When omitted, the pod uses the chart-wide `nodeSelector`. Use `{}` to clear the chart-wide selector for this handler. The nginx Deployment uses the chart-wide selector. |
+| `nodeSelector`   | Node labels required by this handler's pods. Empty uses the chart-wide `nodeSelector`. The nginx Deployment always uses the chart-wide value. A `nodeSelector` set in `podSpecExtra` takes precedence. |
+| `affinity`       | Affinity rules for this handler's pods. Empty uses the chart-wide `affinity`, the same way as `nodeSelector`. |
+| `tolerations`    | Tolerations for this handler's pods. Empty uses the chart-wide `tolerations`, the same way as `nodeSelector`. |
 | `strategy`       | Deployment update strategy (`spec.strategy`) for this handler. Empty uses the Kubernetes default. Also available for `celery`, `celeryBeat` and `tusd`. `webHandlers.strategy` also applies to the nginx Deployment, which follows the web handler settings. |
 | `startupProbe`   | Probe used to determine if a pod has started. Other probes wait for the startup probe. <a href="#probes">See table below for all probe options</a> |
 | `livenessProbe`  | Probe used to determine if a pod should be restarted. <a href="#probes">See table below for all probe options</a>       |

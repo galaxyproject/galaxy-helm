@@ -196,20 +196,7 @@ spec:
         {{- if $.Values.extraVolumes }}
         {{- tpl ($.Values.extraVolumes | toYaml | nindent 8) $ }}
         {{- end }}
-      {{- $nodeSelector := $.Values.nodeSelector }}
-      {{- if hasKey $.Values.jobHandlers "nodeSelector" }}
-        {{- $nodeSelector = $.Values.jobHandlers.nodeSelector }}
+      {{- with include "galaxy.podScheduling" (list $.Values $.Values.jobHandlers) }}
+      {{- . | nindent 6 }}
       {{- end }}
-      {{- with $nodeSelector }}
-      nodeSelector:
-        {{- toYaml . | nindent 8 }}
-      {{- end }}
-    {{- with $.Values.affinity }}
-      affinity:
-        {{- toYaml . | nindent 8 }}
-    {{- end }}
-    {{- with $.Values.tolerations }}
-      tolerations:
-        {{- toYaml . | nindent 8 }}
-    {{- end }}
 {{- end }}

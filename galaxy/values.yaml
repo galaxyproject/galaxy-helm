@@ -46,6 +46,10 @@ workflowHandlers:
   strategy: {}
   podAnnotations: {}
   podSpecExtra: {}
+  # Scheduling for this handler's pods. Empty uses the chart-wide value.
+  nodeSelector: {}
+  affinity: {}
+  tolerations: []
   startupProbe:
     enabled: true
     initialDelaySeconds: 30
@@ -80,6 +84,10 @@ webHandlers:
   strategy: {}
   podAnnotations: {}
   podSpecExtra: {}
+  # Scheduling for this handler's pods. Empty uses the chart-wide value.
+  nodeSelector: {}
+  affinity: {}
+  tolerations: []
   startupProbe:
     enabled: true
     initialDelaySeconds: 30
@@ -128,6 +136,10 @@ jobHandlers:
   strategy: {}
   podAnnotations: {}
   podSpecExtra: {}
+  # Scheduling for this handler's pods. Empty uses the chart-wide value.
+  nodeSelector: {}
+  affinity: {}
+  tolerations: []
   startupProbe:
     enabled: true
     initialDelaySeconds: 30

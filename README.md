@@ -341,6 +341,19 @@ Galaxy defines three handler types: `jobHandlers`, `webHandlers`, and
 | `livenessProbe`  | Probe used to determine if a pod should be restarted. <a href="#probes">See table below for all probe options</a>       |
 | `readinessProbe` | Probe used to determine if the pod is ready to accept workloads. <a href="#probes">See table below for all probe options</a> |
 
+For deployments where job handlers need more scratch space, set
+`jobHandlers.resources.limits.ephemeral-storage` in your Helm values. The
+default limit is `10Gi`. Choose a limit that accommodates temporary files
+such as unpacked archives and fits the storage available on your nodes.
+For example:
+
+```yaml
+jobHandlers:
+  resources:
+    limits:
+      ephemeral-storage: 50Gi
+```
+
 ## Probes
 
 Kubernetes uses probes to determine the state of a pod. Pods are not considered

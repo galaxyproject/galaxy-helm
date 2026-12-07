@@ -177,6 +177,10 @@ celery:
   strategy: {}
   podAnnotations: {}
   podSpecExtra: {}
+  # Scheduling for this handler's pods. Empty uses the chart-wide value.
+  nodeSelector: {}
+  affinity: {}
+  tolerations: []
   startupProbe:
     enabled: false
     initialDelaySeconds: 15
@@ -213,6 +217,10 @@ celeryBeat:
   strategy: {}
   podAnnotations: {}
   podSpecExtra: {}
+  # Scheduling for this handler's pods. Empty uses the chart-wide value.
+  nodeSelector: {}
+  affinity: {}
+  tolerations: []
   startupProbe:
     enabled: false
     initialDelaySeconds: 15

@@ -336,7 +336,7 @@ Galaxy defines three handler types: `jobHandlers`, `webHandlers`, and
 | `annotations`    | Dictionary of annotations to add to this handler's metadata at the deployment level   |
 | `podAnnotations` | Dictionary of annotations to add to this handler's metadata at the pod level |
 | `podSpecExtra`   | Dictionary to add to this handler's pod template under `spec` |
-| `nodeSelector`   | Node labels required by this handler's pods. Empty uses the chart-wide `nodeSelector`. The nginx Deployment always uses the chart-wide value. A `nodeSelector` set in `podSpecExtra` takes precedence. |
+| `nodeSelector`   | Node labels required by this handler's pods. Empty uses the chart-wide `nodeSelector`. Also available for `celery` and `celeryBeat`. The nginx Deployment always uses the chart-wide value. A `nodeSelector` set in `podSpecExtra` takes precedence. |
 | `affinity`       | Affinity rules for this handler's pods. Empty uses the chart-wide `affinity`, the same way as `nodeSelector`. |
 | `tolerations`    | Tolerations for this handler's pods. Empty uses the chart-wide `tolerations`, the same way as `nodeSelector`. |
 | `strategy`       | Deployment update strategy (`spec.strategy`) for this handler. Empty uses the Kubernetes default. Also available for `celery`, `celeryBeat` and `tusd`. `webHandlers.strategy` also applies to the nginx Deployment, which follows the web handler settings. |

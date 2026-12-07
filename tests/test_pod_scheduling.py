@@ -10,7 +10,10 @@ CHART_WIDE = {
     "affinity": {"podAntiAffinity": {"preferredDuringSchedulingIgnoredDuringExecution": []}},
     "tolerations": [{"key": "general", "operator": "Exists"}],
 }
-HANDLERS = {"jobHandlers": "job-0", "webHandlers": "web", "workflowHandlers": "workflow"}
+HANDLERS = {
+    "jobHandlers": "job-0", "webHandlers": "web", "workflowHandlers": "workflow",
+    "celery": "celery", "celeryBeat": "celery-beat",
+}
 
 
 def scheduling(values):
@@ -60,8 +63,9 @@ class PodSchedulingTests(unittest.TestCase):
 
     def test_pod_spec_extra_takes_precedence(self):
         extra = {"podSpecExtra": {"nodeSelector": {"pool": "extra"}}}
-        rendered = scheduling({**CHART_WIDE, "webHandlers": extra})
-        for deployment in ("web", "nginx"):
+        components = ("webHandlers", "jobHandlers", "workflowHandlers", "celery", "celeryBeat", "tusd")
+        rendered = scheduling({**CHART_WIDE, **{component: extra for component in components}})
+        for deployment in ("web", "nginx", "job-0", "workflow", "celery", "celery-beat", "tusd"):
             with self.subTest(deployment=deployment):
                 self.assertEqual(rendered[deployment]["nodeSelector"], {"pool": "extra"})
                 self.assertEqual(rendered[deployment]["tolerations"], CHART_WIDE["tolerations"])

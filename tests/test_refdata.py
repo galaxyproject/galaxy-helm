@@ -3,27 +3,18 @@
 Run with: python -m unittest discover -s tests -v (requires Helm and PyYAML).
 """
 
-import subprocess
-import tempfile
 import unittest
-from pathlib import Path
 
 import yaml
 
-CHART = Path(__file__).resolve().parents[1] / "galaxy"
+import helpers
+
 IDC = "idc.galaxyproject.org"
 DATA = "data.galaxyproject.org"
 
 
 def render(overrides=None):
-    with tempfile.TemporaryDirectory() as directory:
-        values = Path(directory) / "values.yaml"
-        values.write_text(yaml.safe_dump(overrides or {}))
-        output = subprocess.check_output(
-            ["helm", "template", "reference-test", str(CHART), "-n", "galaxy", "-f", str(values)],
-            text=True,
-        )
-    return [document for document in yaml.safe_load_all(output) if document]
+    return helpers.render(overrides, release="reference-test")
 
 
 def configurations(documents):

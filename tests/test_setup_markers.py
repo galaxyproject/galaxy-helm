@@ -9,14 +9,10 @@ Run with: python -m unittest discover -s tests -v (requires Helm and PyYAML).
 """
 
 import re
-import subprocess
-import tempfile
 import unittest
-from pathlib import Path
 
-import yaml
+import helpers
 
-CHART = Path(__file__).resolve().parents[1] / "galaxy"
 MUTABLE = "/galaxy/server/config/mutable"
 WRITE = re.compile(rf"> {MUTABLE}/(init_[a-z]+_done)_(\w+)")
 WAIT = re.compile(rf"until \[ -f {MUTABLE}/(init_[a-z]+_done)_(\w+) \]")
@@ -30,14 +26,7 @@ FIXED_PASSWORD = {"postgresql": {"galaxyDatabasePassword": "not-random"}}
 
 
 def render(overrides=None):
-    with tempfile.TemporaryDirectory() as directory:
-        values = Path(directory) / "values.yaml"
-        values.write_text(yaml.safe_dump(overrides or {}))
-        output = subprocess.check_output(
-            ["helm", "template", "marker-test", str(CHART), "-n", "galaxy", "-f", str(values)],
-            text=True,
-        )
-    return [document for document in yaml.safe_load_all(output) if document]
+    return helpers.render(overrides, release="marker-test")
 
 
 def scripts(document):

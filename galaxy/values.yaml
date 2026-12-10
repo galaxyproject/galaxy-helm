@@ -163,7 +163,7 @@ jobHandlers:
       ephemeral-storage: 1Gi
     limits:
       memory: 7G
-      ephemeral-storage: 10Gi
+      ephemeral-storage: 20Gi
 
 celery:
   concurrency: 2

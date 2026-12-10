@@ -346,8 +346,9 @@ Galaxy defines three handler types: `jobHandlers`, `webHandlers`, and
 
 For deployments where job handlers need more scratch space, set
 `jobHandlers.resources.limits.ephemeral-storage` in your Helm values. The
-default limit is `10Gi`. Choose a limit that accommodates temporary files
-such as unpacked archives and fits the storage available on your nodes.
+default limit is `20Gi`; the other handlers default to `10Gi`. Choose a limit
+that accommodates temporary files such as unpacked archives and fits the
+storage available on your nodes.
 For example:
 
 ```yaml

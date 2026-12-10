@@ -558,8 +558,13 @@ postgresql:
   nameOverride: postgres
   persistence:
     enabled: true
-    #storageClass:
-    #size:
+    #- StorageClass for the database volume. Empty uses the cluster default.
+    storageClass: ""
+    #- Size of the database volume. The Galaxy database grows with every job
+    #- and dataset, so production deployments usually need more than the
+    #- default. Increasing the size later only works if the StorageClass allows
+    #- volume expansion, and the size can never be reduced.
+    size: 10Gi
     #extra:
     #  selector:
     #    matchLabels:

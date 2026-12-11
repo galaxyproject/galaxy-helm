@@ -10,7 +10,7 @@ image:
   #- Repository containing the Galaxy image.
   repository: quay.io/galaxyproject/galaxy-min
   #- Galaxy Docker image tag (generally corresponds to the desired Galaxy version)
-  tag: "26.1.1"  # Galaxy versions prior to 24.1.1 contain a bug mapping the extra_files directory
+  tag: "26.2-auto"
   #-  Galaxy image [pull policy](https://kubernetes.io/docs/concepts/configuration/overview/#container-images)
   pullPolicy: IfNotPresent
 
@@ -52,7 +52,7 @@ workflowHandlers:
   tolerations: []
   startupProbe:
     enabled: true
-    initialDelaySeconds: 30
+    initialDelaySeconds: 20
     periodSeconds: 5
     failureThreshold: 80
     timeoutSeconds: 5
@@ -90,11 +90,9 @@ webHandlers:
   tolerations: []
   startupProbe:
     enabled: true
-    initialDelaySeconds: 30
+    initialDelaySeconds: 20
     periodSeconds: 5
-    # Galaxy 26.1 loads the toolbox slowly enough that first boot can exceed
-    # 7 minutes; revisit (was 80) once the chart moves to Galaxy 26.2.
-    failureThreshold: 160
+    failureThreshold: 80
     timeoutSeconds: 5
   readinessProbe:
     enabled: true
@@ -142,7 +140,7 @@ jobHandlers:
   tolerations: []
   startupProbe:
     enabled: true
-    initialDelaySeconds: 30
+    initialDelaySeconds: 20
     periodSeconds: 5
     failureThreshold: 80
     timeoutSeconds: 5
@@ -733,6 +731,16 @@ configs:
       shed_tool_config_file: "/galaxy/server/config/mutable/editable_shed_tool_conf.xml"
       tool_sheds_config_file: "/galaxy/server/config/tool_sheds_conf.xml"
       enable_tool_document_cache: false
+      #- Load tools from indexed tool sources (Galaxy 26.2+). Set false for eager loading.
+      use_cached_toolbox: true
+      cached_toolbox_cache_size: 500
+      #- Shared writable store for bundled and locally installed tools.
+      tool_source_database_connection: "sqlite:///{{ .Values.persistence.mountPath }}/tool_sources.sqlite"
+      #- With cached loading and archive delivery enabled, the chart supplies a
+      #- read-only cvmfs_cloud store at the archive mount's config/tool_source_store.
+      #- Entries below override/extend those defaults. Published stores require
+      #- a compatible index: missing/incompatible bundles prevent Galaxy startup.
+      tool_source_stores: {}
       tool_data_table_config_path: |-
         /galaxy/server/config/mutable/shed_tool_data_table_conf.xml
         {{- include "galaxy.refdata_table_configs" . }}

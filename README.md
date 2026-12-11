@@ -733,3 +733,28 @@ Releases are automated via GitHub Actions and gated by a manual approval step.
 Maintainers should see [`docs/release-process.md`](docs/release-process.md) for
 the full release workflow, versioning rules, and required repository
 configuration.
+
+### Cached toolbox (Galaxy 26.2)
+
+The chart enables Galaxy's cached toolbox, which loads tools from an index of
+parsed tool sources instead of parsing every tool XML file at startup. This
+requires Galaxy 26.2 or later.
+
+When archive delivery is enabled (`setupJob.downloadToolConfs.enabled`), the
+chart adds a read-only `cvmfs_cloud` tool source store at
+`<setupJob.downloadToolConfs.volume.mountPath>/config/tool_source_store`. The
+archive must contain a bundle whose index schema matches the Galaxy image.
+Galaxy refuses to start if a read-only store has no compatible bundle; there is
+no automatic fallback to eager loading. Disabling archive delivery also omits
+this store.
+
+Bundled and locally installed tools are indexed in
+`<persistence.mountPath>/tool_sources.sqlite`, shared by all Galaxy roles. Its
+directory must be writable by the Galaxy user. Entries under
+`configs.galaxy.yml.galaxy.tool_source_stores` override or extend the chart's
+`cvmfs_cloud` default.
+
+To use eager loading, set `configs.galaxy.yml.galaxy.use_cached_toolbox: false`.
+This also omits the automatic `cvmfs_cloud` store; explicit stores are kept.
+Use this setting with images older than 26.2. Switching modes does not reverse
+Galaxy database migrations.

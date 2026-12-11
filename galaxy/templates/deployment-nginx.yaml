@@ -11,6 +11,10 @@ metadata:
 {{- end }}
 spec:
   replicas: {{ .Values.webHandlers.replicaCount }}
+  {{- with .Values.webHandlers.strategy }}
+  strategy:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
   selector:
     matchLabels:
       {{- include "galaxy.selectorLabels" $ | nindent 6 }}
@@ -30,6 +34,9 @@ spec:
       serviceAccountName: {{ include "galaxy.serviceAccountName" . }}
       securityContext:
         fsGroup: {{ .Values.securityContext.fsGroup }}
+        {{- with .Values.securityContext.fsGroupChangePolicy }}
+        fsGroupChangePolicy: {{ . }}
+        {{- end }}
       {{- if .Values.webHandlers.podSpecExtra -}}
         {{- tpl (toYaml .Values.webHandlers.podSpecExtra) . | nindent 6 }}
       {{- end }}
@@ -117,15 +124,6 @@ spec:
         {{- if .Values.extraVolumes }}
         {{- tpl (.Values.extraVolumes | toYaml | nindent 8) . }}
         {{- end }}
-      {{- with .Values.nodeSelector }}
-      nodeSelector:
-        {{- toYaml . | nindent 8 }}
+      {{- with include "galaxy.podScheduling" (list .Values (dict "podSpecExtra" .Values.webHandlers.podSpecExtra)) }}
+      {{- . | nindent 6 }}
       {{- end }}
-    {{- with .Values.affinity }}
-      affinity:
-        {{- toYaml . | nindent 8 }}
-    {{- end }}
-    {{- with .Values.tolerations }}
-      tolerations:
-        {{- toYaml . | nindent 8 }}
-    {{- end }}

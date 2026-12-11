@@ -13,6 +13,10 @@ metadata:
 spec:
   progressDeadlineSeconds: {{ $.Values.progressDeadlineSeconds | default 1800 }}
   replicas: 1
+  {{- with $.Values.jobHandlers.strategy }}
+  strategy:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
   selector:
     matchLabels:
       {{- include "galaxy.selectorLabels" $ | nindent 6 }}
@@ -192,16 +196,7 @@ spec:
         {{- if $.Values.extraVolumes }}
         {{- tpl ($.Values.extraVolumes | toYaml | nindent 8) $ }}
         {{- end }}
-      {{- with $.Values.nodeSelector }}
-      nodeSelector:
-        {{- toYaml . | nindent 8 }}
+      {{- with include "galaxy.podScheduling" (list $.Values $.Values.jobHandlers) }}
+      {{- . | nindent 6 }}
       {{- end }}
-    {{- with $.Values.affinity }}
-      affinity:
-        {{- toYaml . | nindent 8 }}
-    {{- end }}
-    {{- with $.Values.tolerations }}
-      tolerations:
-        {{- toYaml . | nindent 8 }}
-    {{- end }}
 {{- end }}

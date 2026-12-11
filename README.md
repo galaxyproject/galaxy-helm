@@ -267,6 +267,7 @@ current default values can be found in `values.yaml` file.
 | `cvmfs.enabled`                            | Enable use of CVMFS in configs, and deployment of CVMFS Persistent Volume Claims for Galaxy                                                                                                                |
 | `cvmfs.pvc.{}`                             | Persistent Volume Claim to deploy for CVMFS repositories. See <a href="galaxy/values.yaml">`values.yaml`</a> for examples.                                                                                                                 |
 | `setupJob.ttlSecondsAfterFinished`          | Sets `ttlSecondsAfterFinished` for the initialization jobs. See the [Kubernetes documentation](https://kubernetes.io/docs/concepts/workloads/controllers/ttlafterfinished/#ttl-controller) for more details.       |
+| `setupJob.annotations.{}`                 | Dictionary of annotations to add to the initialization jobs' metadata, e.g. `argocd.argoproj.io/hook: Sync` so Argo CD runs them as sync hooks instead of tracking them (their names are randomised, so as tracked resources they never match a later render). |
 | `setupJob.downloadToolConfs.enabled`        | Download configuration files and the `tools` directory from an archive via a job at startup                                                                                                                |
 | `setupJob.downloadToolConfs.archives.startup` | A URL to a `tar.gz` publicly accessible archive containing AT LEAST conf files and XML tool wrappers. Meant to be enough for Galaxy handlers to startup.                                                   |
 | `setupJob.downloadToolConfs.archives.running` | A URL to a `tar.gz` publicly accessible archive containing AT LEAST confs, tool wrappers, and tool scripts but excluding test data. Meant to be enough for Galaxy handlers to run jobs.                    |
@@ -297,6 +298,7 @@ current default values can be found in `values.yaml` file.
 | `resources.requests.cpu`                   | The requested amount of CPU (as time or number of cores)                                                                                                                                                   |
 | `resources.requests.ephemeral-storage`     | The requested amount of ephemeral storage                                                                                                                                                                  |
 | `securityContext.fsGroup`                  | The [group](https://kubernetes.io/docs/tasks/configure-pod-container/security-context/) for any files created.                                                                                             |
+| `securityContext.fsGroupChangePolicy`      | Set to `OnRootMismatch` to skip the recursive ownership change of mounted volumes when the root already has the expected group. Applied to handler pods and, with Galaxy releases that support the `k8s_fs_group_change_policy` runner parameter, to tool job pods. Unset by default. |
 | `tolerations`                              | Define the `taints` that are tolerated.                                                                                                                                                                    |
 | `extraFileMappings.{}`                     | Add extra files mapped as configMaps or Secrets at arbitrary paths. See <a href="galaxy/values.yaml">`values.yaml`</a> for examples.                                                                                                        |
 | `extraInitCommands`                        | Extra commands that will be run during initialization.                                                                                                                                                     |
@@ -304,6 +306,8 @@ current default values can be found in `values.yaml` file.
 | `extraVolumeMounts.[]`                     | List of volumeMounts to add to all handlers                                                                                                                                                                |
 | `extraVolumes.[]`                          | List of volumes to add to all handlers                                                                                                                                                                     |
 | `postgresql.enabled`                       | Enable the postgresql condition in the [requirements.yml](https://github.com/galaxyproject/galaxy-helm/blob/master/galaxy/requirements.yaml).                                                              |
+| `postgresql.persistence.storageClass`      | StorageClass for the database volume. Empty uses the cluster default. |
+| `postgresql.persistence.size`              | Size of the database volume. The Galaxy database grows with every job and dataset, so production deployments usually need more than the default. Increasing the size later only works if the StorageClass allows volume expansion, and the size can never be reduced. |
 | `influxdb.username`                        | Influxdb user name.                                                                                                                                                                                        |
 | `influxdb.url`                             | The connection URL to in the `influxdb`                                                                                                                                                                    |
 | `influxdb.enabled`                         | Enable the `influxdb` used by the metrics scraper.                                                                                                                                                         |
@@ -334,9 +338,26 @@ Galaxy defines three handler types: `jobHandlers`, `webHandlers`, and
 | `annotations`    | Dictionary of annotations to add to this handler's metadata at the deployment level   |
 | `podAnnotations` | Dictionary of annotations to add to this handler's metadata at the pod level |
 | `podSpecExtra`   | Dictionary to add to this handler's pod template under `spec` |
+| `nodeSelector`   | Node labels required by this handler's pods. Empty uses the chart-wide `nodeSelector`. Also available for `celery` and `celeryBeat`. The nginx Deployment always uses the chart-wide value. A `nodeSelector` set in `podSpecExtra` takes precedence. |
+| `affinity`       | Affinity rules for this handler's pods. Empty uses the chart-wide `affinity`, the same way as `nodeSelector`. |
+| `tolerations`    | Tolerations for this handler's pods. Empty uses the chart-wide `tolerations`, the same way as `nodeSelector`. |
+| `strategy`       | Deployment update strategy (`spec.strategy`) for this handler. Empty uses the Kubernetes default. Also available for `celery`, `celeryBeat` and `tusd`. `webHandlers.strategy` also applies to the nginx Deployment, which follows the web handler settings. |
 | `startupProbe`   | Probe used to determine if a pod has started. Other probes wait for the startup probe. <a href="#probes">See table below for all probe options</a> |
 | `livenessProbe`  | Probe used to determine if a pod should be restarted. <a href="#probes">See table below for all probe options</a>       |
 | `readinessProbe` | Probe used to determine if the pod is ready to accept workloads. <a href="#probes">See table below for all probe options</a> |
+
+For deployments where job handlers need more scratch space, set
+`jobHandlers.resources.limits.ephemeral-storage` in your Helm values. The
+default limit is `10Gi`. Choose a limit that accommodates temporary files
+such as unpacked archives and fits the storage available on your nodes.
+For example:
+
+```yaml
+jobHandlers:
+  resources:
+    limits:
+      ephemeral-storage: 50Gi
+```
 
 ## Probes
 
@@ -486,6 +507,23 @@ create PVCs for Galaxy and Postgres and use the `persistence.existingClaim`
 variable to point to them as explained in the previous section. In addition, you
 must set the `postgresql.galaxyDatabasePassword` variable; otherwise, it will be
 autogenerated and will mismatch when restoring.
+
+### Database storage size
+
+The database volume defaults to `10Gi`, which suits testing and small
+deployments. The Galaxy database grows with every job, dataset and workflow
+invocation, and Galaxy stops working when the volume fills up, so set a larger
+size at install time for anything long-lived:
+
+```console
+helm install my-galaxy . --set postgresql.persistence.size=50Gi
+```
+
+To grow the volume of an existing deployment, raise
+`postgresql.persistence.size` and run `helm upgrade`. CloudNativePG then
+expands the volume in place. This only works if the StorageClass has
+`allowVolumeExpansion: true`, which you can check with `kubectl get
+storageclass`. A volume cannot be shrunk.
 
 ## Making Interactive Tools work on localhost
 

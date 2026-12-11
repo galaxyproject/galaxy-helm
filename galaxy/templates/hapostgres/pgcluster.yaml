@@ -7,7 +7,10 @@ metadata:
   name: {{ include "galaxy-postgresql.fullname" . }}
   namespace: {{ .Release.Namespace }}
 spec:
-  instances: {{ default "1" .Values.postgresql.instances }}
+  instances: {{ .Values.postgresql.instances }}
+  {{- if eq (int .Values.postgresql.instances) 1 }}
+  enablePDB: false
+  {{- end }}
   bootstrap:
     initdb:
       database: galaxy

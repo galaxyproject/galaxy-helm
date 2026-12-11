@@ -42,8 +42,10 @@ jobs:
   test:
     runs-on: gcp-runner
     name: test (${{ matrix.mode }})
+    # One Galaxy at a time: the runner's single node can't reliably boot two
+    # at once, and running them in sequence takes about as long overall.
     concurrency:
-      group: galaxy-helm-test-${{ matrix.mode }}
+      group: galaxy-helm-test
       cancel-in-progress: false
     strategy:
       fail-fast: false

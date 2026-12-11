@@ -17,6 +17,7 @@
 | serviceAccount.name | The name of the service account to use. If not set and create is true, a name is generated using the fullname template |
 | rbac.enabled | Does the cluster use role based access control. |
 | securityContext.fsGroup | Security context and file system group used by jobs. |
+| securityContext.fsGroupChangePolicy | Controls when Kubernetes recursively changes the ownership and permissions of mounted volumes to match `fsGroup`. Set to `OnRootMismatch` to skip the recursive change when the root of the volume already has the expected group. Applies to the Galaxy handler pods and, when the Galaxy release in use supports the `k8s_fs_group_change_policy` runner parameter, to the dynamically created tool job pods. |
 | persistence | Configure the PVC used by Galaxy for local storage. |
 | persistence.enabled | Persistence is enabled by default |
 | persistence.name | Name of the PVC to create |
@@ -36,6 +37,8 @@
 | resources.requests | We recommend updating these based on the usage levels of the server. |
 | postgresql.deploy | Whether to deploy the postgresl operator. In general, we recommend installing the operator globally in production. |
 | postgresql.existingDatabase | hostname and port of an existing database to use. |
+| postgresql.persistence.storageClass | StorageClass for the database volume. Empty uses the cluster default. |
+| postgresql.persistence.size | Size of the database volume. The Galaxy database grows with every job and dataset, so production deployments usually need more than the default. Increasing the size later only works if the StorageClass allows volume expansion, and the size can never be reduced. |
 | refdata | Configuration block for reference data |
 | refdata.enabled | Whether or not to mount cloud-hosted Galaxy reference data and tools. |
 | refdata.type | `s3fs` or `cvmfs`, determines the CSI to use for mounting reference data. `cvmfs` is the default and recommended for the time being. |

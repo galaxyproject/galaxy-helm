@@ -37,6 +37,8 @@
 | resources.requests | We recommend updating these based on the usage levels of the server. |
 | postgresql.deploy | Whether to deploy the postgresl operator. In general, we recommend installing the operator globally in production. |
 | postgresql.existingDatabase | hostname and port of an existing database to use. |
+| postgresql.persistence.storageClass | StorageClass for the database volume. Empty uses the cluster default. |
+| postgresql.persistence.size | Size of the database volume. The Galaxy database grows with every job and dataset, so production deployments usually need more than the default. Increasing the size later only works if the StorageClass allows volume expansion, and the size can never be reduced. |
 | refdata | Configuration block for reference data |
 | refdata.enabled | Whether or not to mount cloud-hosted Galaxy reference data and tools. |
 | refdata.type | `s3fs` or `cvmfs`, determines the CSI to use for mounting reference data. `cvmfs` is the default and recommended for the time being. |

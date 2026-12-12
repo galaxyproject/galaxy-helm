@@ -28,6 +28,7 @@
 | setupJob.securityContext.runAsUser | the setup jobs will run as this user |
 | setupJob.securityContext.runAsGroup | the `runAsUser` will belong to this group. |
 | setupJob.securityContext.fsGroup | the filesystem group |
+| cloudToolbox.source | How the Cloud toolset reaches Galaxy and jobs: `cvmfs` (default; mount through the reference-data CSI volume), `archive` (download `setupJob.downloadToolConfs.archives`) or `none`. `setupJob.downloadToolConfs.*` applies only to `archive`. |
 | setupJob.downloadToolConfs.archives.startup | A tar.gz publicly accessible archive containing AT LEAST conf files and XML tool wrappers. Meant to be enough for Galaxy handlers to startup |
 | setupJob.downloadToolConfs.archives.running | A tar.gz publicly accessible archive containing AT LEAST confs, tool wrappers, and scripts excluding test data. Meant to be enough for Galaxy handlers to run jobs. |
 | setupJob.downloadToolConfs.archives.full | A tar.gz publicly accessible archive containing the full `tools` directory, including each tool's test data. Meant to be enough to run automated tool-tests, fully mimicking CVMFS setup |

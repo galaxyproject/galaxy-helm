@@ -13,6 +13,8 @@ import yaml
 CHART = Path(__file__).resolve().parents[1] / "galaxy"
 IDC = "idc.galaxyproject.org"
 DATA = "data.galaxyproject.org"
+CLOUD = "cloud.galaxyproject.org"
+NO_CLOUD_TOOLSET = {"cloudToolbox": {"source": "none"}}
 
 
 def render(overrides=None):
@@ -32,13 +34,21 @@ def configurations(documents):
     return yaml.safe_load(contents["galaxy.yml"])["galaxy"], yaml.safe_load(contents["job_conf.yml"])
 
 
+def reference_mounts(container):
+    """Reference-data mounts, leaving out the Cloud toolset (see test_cloud_toolbox.py)."""
+    return [
+        mount for mount in container.get("volumeMounts", [])
+        if mount["name"] == "refdata-gxy" and mount.get("subPath") != CLOUD
+    ]
+
+
 def reference_containers(documents):
     for document in documents:
         if document["kind"] not in ("Deployment", "Job"):
             continue
         pod = document["spec"]["template"]["spec"]
         for container in pod.get("containers", []) + pod.get("initContainers", []):
-            if any(mount["name"] == "refdata-gxy" for mount in container.get("volumeMounts", [])):
+            if reference_mounts(container):
                 yield document["metadata"]["name"], container
 
 
@@ -48,7 +58,7 @@ class ReferenceDataTests(unittest.TestCase):
         self.assertTrue(containers)
         for name, container in containers:
             with self.subTest(pod=name, container=container["name"]):
-                mounts = {m["mountPath"]: m for m in container["volumeMounts"] if m["name"] == "refdata-gxy"}
+                mounts = {m["mountPath"]: m for m in reference_mounts(container)}
                 self.assertEqual(set(mounts), {f"/cvmfs/{repo}" for repo in expected})
                 for repository in expected:
                     mount = mounts[f"/cvmfs/{repository}"]
@@ -113,16 +123,16 @@ class ReferenceDataTests(unittest.TestCase):
         self.assertEqual(set(jobs["runners"]["remote"]["docker_extra_volumes"].split(",")), {f"/cvmfs/{repo}:/cvmfs/{repo}:ro" for repo in [DATA, IDC, repository]})
 
     def test_disabled_reference_data_has_no_mounts_or_table_paths(self):
-        documents = render({"refdata": {"enabled": False}})
+        documents = render({"refdata": {"enabled": False}, **NO_CLOUD_TOOLSET})
         self.assertEqual(list(reference_containers(documents)), [])
         galaxy, jobs = configurations(documents)
         self.assertEqual(galaxy["tool_data_table_config_path"], "/galaxy/server/config/mutable/shed_tool_data_table_conf.xml")
         self.assertNotIn("refdata-gxy-pvc", jobs["runners"]["k8s"]["k8s_persistent_volume_claims"])
 
     def test_s3_preserves_legacy_mount_without_idc(self):
-        documents = render({"refdata": {"type": "s3csi"}})
+        documents = render({"refdata": {"type": "s3csi"}, **NO_CLOUD_TOOLSET})
         for _, container in reference_containers(documents):
-            mounts = [m for m in container["volumeMounts"] if m["name"] == "refdata-gxy"]
+            mounts = reference_mounts(container)
             self.assertEqual(mounts, [{"name": "refdata-gxy", "mountPath": f"/cvmfs/{DATA}"}])
         galaxy, jobs = configurations(documents)
         self.assertNotIn(IDC, galaxy["tool_data_table_config_path"])

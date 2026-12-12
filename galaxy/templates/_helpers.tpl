@@ -184,6 +184,7 @@ always 1. It is part of every Galaxy pod spec, so it must not depend on anything
 */}}
 {{- define "galaxy.setup-marker-suffix" -}}
 {{- $inputs := list .Release.Revision .Chart.Version .Values.image .Values.setupJob
+    (include "galaxy.cloudToolbox.source" .)
     (include (print .Template.BasePath "/configs-galaxy.yaml") . | sha256sum)
     (include (print .Template.BasePath "/configmap-galaxy-rules.yaml") . | sha256sum)
     (include (print .Template.BasePath "/configmap-extra-files.yaml") . | sha256sum) -}}
@@ -234,7 +235,7 @@ until timeout 1 bash -c "echo > /dev/tcp/{{ template "galaxy-rabbitmq.fullname" 
 {{- end }}
 until [ -f /galaxy/server/config/mutable/init_mounts_done_{{ $markerSuffix }} ]; do echo "[`date`] Waiting for copying onto NFS (looking for file /galaxy/server/config/mutable/init_mounts_done_{{ $markerSuffix }})..."; sleep 1; done;
 until [ -s /galaxy/server/config/mutable/shed_tool_data_table_conf.xml ] && grep -q "<tables>" /galaxy/server/config/mutable/shed_tool_data_table_conf.xml; do echo "[`date`] Waiting for shed_tool_data_table_conf.xml to be synced and readable..."; sleep 1; done;
-{{- if .Values.setupJob.downloadToolConfs.enabled }}
+{{- if eq (include "galaxy.cloudToolbox.source" $) "archive" }}
 until [ -f /galaxy/server/config/mutable/init_clone_done_{{ $markerSuffix }} ]; do echo "[`date`] Waiting for refdata copying..."; sleep 1; done;
 {{- end }}
 echo "[`date`] Initialization waits complete.";
@@ -443,4 +444,67 @@ parentRefs:
   - name: {{ printf "%s-gateway" $fullName }}
     namespace: {{ .Release.Namespace }}
 {{- end }}
+{{- end -}}
+
+
+{{/*
+How the Cloud toolset (cloud.galaxyproject.org: tool confs, wrappers, scripts
+and test data) reaches Galaxy: "archive", "cvmfs" or "none". Every mount,
+setup container, wait and config path for it derives from this one value.
+*/}}
+{{- define "galaxy.cloudToolbox.source" -}}
+{{- $source := .Values.cloudToolbox.source -}}
+{{- if eq $source "cvmfs" -}}
+{{- if not (and .Values.refdata.enabled (eq .Values.refdata.type "cvmfs")) -}}
+{{- fail "cloudToolbox.source: cvmfs mounts the repository through the reference-data CSI volume, so it needs refdata.enabled: true and refdata.type: cvmfs. Set cloudToolbox.source to archive to download it instead, or to none to leave it out." -}}
+{{- end -}}
+{{- with (index .Values.refdata.cvmfsAdditionalRepositories "cloud.galaxyproject.org") -}}
+{{- if .enabled -}}
+{{- fail "cloudToolbox.source: cvmfs already mounts cloud.galaxyproject.org; remove it from refdata.cvmfsAdditionalRepositories." -}}
+{{- end -}}
+{{- end -}}
+cvmfs
+{{- else if eq $source "archive" -}}
+{{- if .Values.setupJob.downloadToolConfs.enabled }}archive{{ else }}none{{ end -}}
+{{- else if eq $source "none" -}}
+none
+{{- else -}}
+{{- fail (printf "cloudToolbox.source must be cvmfs, archive or none, not %q." $source) -}}
+{{- end -}}
+{{- end -}}
+
+{{/* Where Galaxy sees the Cloud toolset; empty when there is none. */}}
+{{- define "galaxy.cloudToolbox.path" -}}
+{{- $source := include "galaxy.cloudToolbox.source" . -}}
+{{- if eq $source "cvmfs" -}}
+/cvmfs/cloud.galaxyproject.org
+{{- else if eq $source "archive" -}}
+{{- trimSuffix "/" .Values.setupJob.downloadToolConfs.volume.mountPath -}}
+{{- end -}}
+{{- end -}}
+
+{{/* Volume mount list entries for the Cloud toolset. */}}
+{{- define "galaxy.cloudToolbox.volumeMounts" -}}
+{{- $source := include "galaxy.cloudToolbox.source" . -}}
+{{- if eq $source "cvmfs" }}
+- name: refdata-gxy
+  mountPath: {{ include "galaxy.cloudToolbox.path" . }}
+  subPath: cloud.galaxyproject.org
+  readOnly: true
+  mountPropagation: HostToContainer
+{{- else if eq $source "archive" }}
+- name: galaxy-data
+  mountPath: {{ .Values.setupJob.downloadToolConfs.volume.mountPath }}
+  subPath: {{ .Values.setupJob.downloadToolConfs.volume.subPath }}
+{{- end }}
+{{- end -}}
+
+{{/* Comma-prefixed entry for the Kubernetes runner's PVC mount list. */}}
+{{- define "galaxy.cloudToolbox.pvcMounts" -}}
+{{- $source := include "galaxy.cloudToolbox.source" . -}}
+{{- if eq $source "cvmfs" -}}
+,{{ include "galaxy.fullname" . }}-refdata-gxy-pvc/cloud.galaxyproject.org:{{ include "galaxy.cloudToolbox.path" . }}:r
+{{- else if eq $source "archive" -}}
+,{{ include "galaxy.pvcname" . }}/{{ .Values.setupJob.downloadToolConfs.volume.subPath }}:{{ .Values.setupJob.downloadToolConfs.volume.mountPath }}:r
+{{- end -}}
 {{- end -}}

@@ -19,8 +19,9 @@ data:
   {{- $entry = deepCopy $entry -}}
   {{- if and (eq $key "galaxy.yml") (kindIs "map" $entry) -}}
     {{- $galaxy := get $entry "galaxy" -}}
-    {{- if and (kindIs "map" $galaxy) $galaxy.use_cached_toolbox $.Values.setupJob.downloadToolConfs.enabled -}}
-      {{- $cloud := dict "external_store_directory" (printf "%s/config/tool_source_store" (trimSuffix "/" $.Values.setupJob.downloadToolConfs.volume.mountPath)) "read_only" true -}}
+    {{- $toolboxPath := include "galaxy.cloudToolbox.path" $ -}}
+    {{- if and (kindIs "map" $galaxy) $galaxy.use_cached_toolbox $toolboxPath -}}
+      {{- $cloud := dict "external_store_directory" (printf "%s/config/tool_source_store" $toolboxPath) "read_only" true -}}
       {{- $stores := mergeOverwrite (dict "cvmfs_cloud" $cloud) (deepCopy (default (dict) $galaxy.tool_source_stores)) -}}
       {{- $_ := set $galaxy "tool_source_stores" $stores -}}
     {{- end -}}

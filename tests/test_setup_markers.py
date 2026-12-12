@@ -75,17 +75,20 @@ def marker_suffixes(documents):
 
 class SetupMarkerTests(unittest.TestCase):
     def test_every_galaxy_pod_waits_for_exactly_the_markers_the_setup_jobs_write(self):
-        documents = render({
-            "jobHandlers": {"replicaCount": 2},
-            "setupJob": {"downloadToolConfs": {"enabled": True}},
-        })
-        written = written_markers(documents)
-        self.assertEqual({name for name, _ in written}, {"init_db_done", "init_mounts_done", "init_clone_done"})
-        waits = waited_markers(documents)
-        self.assertEqual(set(waits), GALAXY_DEPLOYMENTS | {"marker-test-galaxy-job-1"})
-        for deployment, markers in waits.items():
-            with self.subTest(deployment=deployment):
-                self.assertEqual(markers, written)
+        # Only archive delivery writes init_clone_done; a CVMFS mount needs no unpacking.
+        expected = {
+            "cvmfs": {"init_db_done", "init_mounts_done"},
+            "archive": {"init_db_done", "init_mounts_done", "init_clone_done"},
+        }
+        for source, names in expected.items():
+            documents = render({"jobHandlers": {"replicaCount": 2}, "cloudToolbox": {"source": source}})
+            written = written_markers(documents)
+            self.assertEqual({name for name, _ in written}, names, source)
+            waits = waited_markers(documents)
+            self.assertEqual(set(waits), GALAXY_DEPLOYMENTS | {"marker-test-galaxy-job-1"})
+            for deployment, markers in waits.items():
+                with self.subTest(source=source, deployment=deployment):
+                    self.assertEqual(markers, written)
 
     def test_markers_are_identical_when_the_same_values_are_rendered_again(self):
         # Argo CD compares the live objects with a fresh `helm template` on every refresh, and the
@@ -96,7 +99,7 @@ class SetupMarkerTests(unittest.TestCase):
         # `helm template` always renders revision 1, so under Argo CD the content of the setup
         # jobs is all that can tell this rollout's markers apart from an earlier rollout's.
         before = marker_suffixes(render(FIXED_PASSWORD))
-        self.assertEqual(set(before), {"init_db_done", "init_mounts_done", "init_clone_done"})
+        self.assertEqual(set(before), {"init_db_done", "init_mounts_done"})
         changes = {
             "image": {"image": {"tag": "a-newer-release"}},
             "galaxy config": {"configs": {"galaxy.yml": {"galaxy": {"brand": "Renamed"}}}},

@@ -82,11 +82,7 @@ spec:
             - name: galaxy-data
               mountPath: /galaxy/server/config/mutable/
               subPath: config
-            {{- if .Values.setupJob.downloadToolConfs.enabled }}
-            - name: galaxy-data
-              mountPath: {{ .Values.setupJob.downloadToolConfs.volume.mountPath }}
-              subPath: {{ .Values.setupJob.downloadToolConfs.volume.subPath }}
-            {{- end }}
+            {{- include "galaxy.cloudToolbox.volumeMounts" . | nindent 12 }}
             {{- if .Values.extraVolumeMounts }}
             {{- tpl (.Values.extraVolumeMounts | toYaml | nindent 12) . }}
             {{- end }}
@@ -121,6 +117,11 @@ spec:
           {{- else }}
           emptyDir: {}
           {{- end }}
+        {{- if eq (include "galaxy.cloudToolbox.source" .) "cvmfs" }}
+        - name: refdata-gxy
+          persistentVolumeClaim:
+            claimName: {{ template "galaxy.fullname" $ -}}-refdata-gxy-pvc
+        {{- end }}
         {{- if .Values.extraVolumes }}
         {{- tpl (.Values.extraVolumes | toYaml | nindent 8) . }}
         {{- end }}

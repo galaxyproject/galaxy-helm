@@ -287,6 +287,20 @@ extraVolumeMounts: []
 #   - name: shared-data
 #     mountPath: /mnt/project/shared-data
 
+#- How the Cloud toolset (cloud.galaxyproject.org: tool confs, wrappers,
+#- scripts and test data) reaches Galaxy and Kubernetes jobs.
+cloudToolbox:
+  #- `cvmfs`: mount the repository read-only through the reference-data CVMFS
+  #- volume, with no downloads. Needs `refdata.enabled: true`,
+  #- `refdata.type: cvmfs` and a CSI driver configured for the repository
+  #- (galaxy-cvmfs-csi 2.5.3 or later). Remote job runners (e.g. GCP Batch)
+  #- must mount it on their hosts too.
+  #- `archive`: the setup job downloads and unpacks the
+  #- `setupJob.downloadToolConfs` archives onto the shared volume.
+  #- `none`: no Cloud toolset; only the tools in the image and those installed
+  #- locally.
+  source: cvmfs
+
 #- tasks to perform once after installation
 setupJob:
   #- create the database
@@ -298,6 +312,7 @@ setupJob:
     runAsGroup: 0
     fsGroup: 10001
   ttlSecondsAfterFinished: 1800
+  #- Used when `cloudToolbox.source` is `archive`.
   downloadToolConfs:
     enabled: true
     # Uses Galaxy's shared file system volume
@@ -632,9 +647,7 @@ configs:
           {{- template "galaxy.pvcname" . -}}/tools:{{ .Values.persistence.mountPath -}}/tools:r,
           {{- template "galaxy.pvcname" . -}}/shed_tools:{{ .Values.persistence.mountPath -}}/shed_tools:r
           {{- include "galaxy.refdata_pvc_mounts" . -}}
-          {{- if .Values.setupJob.downloadToolConfs.enabled -}}
-          ,{{ template "galaxy.pvcname" . -}}/{{ .Values.setupJob.downloadToolConfs.volume.subPath }}:{{ .Values.setupJob.downloadToolConfs.volume.mountPath -}}:r
-          {{- end -}}
+          {{- include "galaxy.cloudToolbox.pvcMounts" . -}}
           {{- if .Values.extraVolumes -}}
           {{- template "galaxy.extra_pvc_mounts" . -}}
           {{- end }}
@@ -699,7 +712,7 @@ configs:
       # safe without this check: sanitize_all_html serves uploaded HTML as
       # text/plain, since an upload job is never in sanitize_allowlist_file.
       check_upload_content: false
-      tool_config_file: "/galaxy/server/config/tool_conf.xml{{if .Values.setupJob.downloadToolConfs.enabled}},{{ .Values.setupJob.downloadToolConfs.volume.mountPath }}/config/shed_tool_conf.xml{{end}}"
+      tool_config_file: "/galaxy/server/config/tool_conf.xml{{ with include `galaxy.cloudToolbox.path` . }},{{ . }}/config/shed_tool_conf.xml{{ end }}"
       shed_tool_config_file: "/galaxy/server/config/mutable/editable_shed_tool_conf.xml"
       tool_sheds_config_file: "/galaxy/server/config/tool_sheds_conf.xml"
       enable_tool_document_cache: false
@@ -708,8 +721,8 @@ configs:
       cached_toolbox_cache_size: 500
       #- Shared writable store for bundled and locally installed tools.
       tool_source_database_connection: "sqlite:///{{ .Values.persistence.mountPath }}/tool_sources.sqlite"
-      #- With cached loading and archive delivery enabled, the chart supplies a
-      #- read-only cvmfs_cloud store at the archive mount's config/tool_source_store.
+      #- With cached loading and a Cloud toolset (`cloudToolbox`), the chart supplies
+      #- a read-only cvmfs_cloud store at its config/tool_source_store.
       #- Entries below override/extend those defaults. Published stores require
       #- a compatible index: missing/incompatible bundles prevent Galaxy startup.
       tool_source_stores: {}
@@ -726,7 +739,7 @@ configs:
       container_resolvers_config_file: "/galaxy/server/config/container_resolvers_conf.xml"
       workflow_schedulers_config_file: "/galaxy/server/config/workflow_schedulers_conf.xml"
       build_sites_config_file: "/galaxy/server/config/build_sites.yml"
-      data_manager_config_file: "{{if .Values.setupJob.downloadToolConfs.enabled }}{{ .Values.setupJob.downloadToolConfs.volume.mountPath }}/config/shed_data_manager_conf.xml{{ else }}/galaxy/server/config/data_manager_conf.xml.sample{{ end }}"
+      data_manager_config_file: "{{ with include `galaxy.cloudToolbox.path` . }}{{ . }}/config/shed_data_manager_conf.xml{{ else }}/galaxy/server/config/data_manager_conf.xml.sample{{ end }}"
       shed_data_manager_config_file: "/galaxy/server/config/mutable/shed_data_manager_conf.xml"
       shed_tool_data_table_config: "/galaxy/server/config/mutable/shed_tool_data_table_conf.xml"
       enable_data_manager_user_view: true

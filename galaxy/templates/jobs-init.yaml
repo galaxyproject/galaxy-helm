@@ -272,7 +272,7 @@ spec:
             {{- if .Values.extraVolumeMounts }}
             {{- tpl (.Values.extraVolumeMounts | toYaml | nindent 12) . }}
             {{- end }}
-{{ if .Values.setupJob.downloadToolConfs.enabled }}
+{{ if eq (include "galaxy.cloudToolbox.source" .) "archive" }}
         - name: {{ .Chart.Name }}-init-cloud-repo
           image: {{ .Values.image.repository }}:{{ .Values.image.tag }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}

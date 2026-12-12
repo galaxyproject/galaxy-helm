@@ -143,11 +143,7 @@ spec:
               subPath: config
             - name: galaxy-data
               mountPath: {{ $.Values.persistence.mountPath }}
-            {{- if $.Values.setupJob.downloadToolConfs.enabled }}
-            - name: galaxy-data
-              mountPath: {{ $.Values.setupJob.downloadToolConfs.volume.mountPath }}
-              subPath: {{ $.Values.setupJob.downloadToolConfs.volume.subPath }}
-            {{- end }}
+            {{- include "galaxy.cloudToolbox.volumeMounts" $ | nindent 12 }}
             {{- include "galaxy.refdata_volume_mounts" $ | nindent 12 }}
             {{- if $.Values.extraVolumeMounts }}
             {{- tpl ($.Values.extraVolumeMounts | toYaml | nindent 12) $ }}

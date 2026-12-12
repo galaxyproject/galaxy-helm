@@ -268,6 +268,7 @@ current default values can be found in `values.yaml` file.
 | `cvmfs.pvc.{}`                             | Persistent Volume Claim to deploy for CVMFS repositories. See <a href="galaxy/values.yaml">`values.yaml`</a> for examples.                                                                                                                 |
 | `setupJob.ttlSecondsAfterFinished`          | Sets `ttlSecondsAfterFinished` for the initialization jobs. See the [Kubernetes documentation](https://kubernetes.io/docs/concepts/workloads/controllers/ttlafterfinished/#ttl-controller) for more details.       |
 | `setupJob.annotations.{}`                 | Dictionary of annotations to add to the initialization jobs' metadata, e.g. `argocd.argoproj.io/hook: Sync` so Argo CD runs them as sync hooks instead of tracking them (their names are randomised, so as tracked resources they never match a later render). |
+| `cloudToolbox.source`                       | How the Cloud toolset reaches Galaxy and jobs: `cvmfs` (default; mount through the reference-data CSI volume), `archive` (download `setupJob.downloadToolConfs.archives`) or `none`. See [Cloud toolset delivery](#cloud-toolset-delivery). |
 | `setupJob.downloadToolConfs.enabled`        | Download configuration files and the `tools` directory from an archive via a job at startup                                                                                                                |
 | `setupJob.downloadToolConfs.archives.startup` | A URL to a `tar.gz` publicly accessible archive containing AT LEAST conf files and XML tool wrappers. Meant to be enough for Galaxy handlers to startup.                                                   |
 | `setupJob.downloadToolConfs.archives.running` | A URL to a `tar.gz` publicly accessible archive containing AT LEAST confs, tool wrappers, and tool scripts but excluding test data. Meant to be enough for Galaxy handlers to run jobs.                    |
@@ -705,13 +706,12 @@ The chart enables Galaxy's cached toolbox, which loads tools from an index of
 parsed tool sources instead of parsing every tool XML file at startup. This
 requires Galaxy 26.2 or later.
 
-When archive delivery is enabled (`setupJob.downloadToolConfs.enabled`), the
-chart adds a read-only `cvmfs_cloud` tool source store at
-`<setupJob.downloadToolConfs.volume.mountPath>/config/tool_source_store`. The
-archive must contain a bundle whose index schema matches the Galaxy image.
+When the chart delivers the Cloud toolset (see below), it adds a read-only
+`cvmfs_cloud` tool source store at `<toolset path>/config/tool_source_store`.
+The toolset must contain a bundle whose index schema matches the Galaxy image.
 Galaxy refuses to start if a read-only store has no compatible bundle; there is
-no automatic fallback to eager loading. Disabling archive delivery also omits
-this store.
+no automatic fallback to eager loading. Without a Cloud toolset, this store is
+omitted.
 
 Bundled and locally installed tools are indexed in
 `<persistence.mountPath>/tool_sources.sqlite`, shared by all Galaxy roles. Its
@@ -723,3 +723,30 @@ To use eager loading, set `configs.galaxy.yml.galaxy.use_cached_toolbox: false`.
 This also omits the automatic `cvmfs_cloud` store; explicit stores are kept.
 Use this setting with images older than 26.2. Switching modes does not reverse
 Galaxy database migrations.
+
+### Cloud toolset delivery
+
+`cloudToolbox.source` selects how the Cloud toolset (`cloud.galaxyproject.org`:
+tool confs, wrappers, scripts and test data) reaches Galaxy, nginx and
+Kubernetes jobs, at `/cvmfs/cloud.galaxyproject.org`.
+
+- `cvmfs` (default): mounts the repository read-only through the
+  reference-data CVMFS volume, with no downloads or waits. Requires
+  `refdata.enabled: true`, `refdata.type: cvmfs`, and a CVMFS CSI
+  configuration that includes `cloud.galaxyproject.org` (galaxy-cvmfs-csi
+  2.5.3 or later). Remote job runners such as GCP Batch must mount the
+  repository on their hosts and bind it into job containers.
+- `archive`: the setup job downloads and unpacks the
+  `setupJob.downloadToolConfs.archives` onto the shared volume. Use it when
+  reference data is disabled or served by S3. Galaxy waits only for the
+  startup archive; the full archive, which carries test data, keeps unpacking
+  after Galaxy is up.
+- `none`: no Cloud toolset; Galaxy has only the image's tools and locally
+  installed ones. Required when reference data is disabled or served by S3 and
+  no archive is wanted.
+
+`setupJob.downloadToolConfs.*` applies only to `archive`;
+`setupJob.downloadToolConfs.enabled: false` with `source: archive` is the same
+as `none`. Releases that previously set `downloadToolConfs.enabled: false`,
+customized the archives, or disabled CVMFS reference data must set
+`cloudToolbox.source` explicitly when upgrading.

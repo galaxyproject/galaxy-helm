@@ -120,6 +120,7 @@ jobs:
             --set persistence.accessMode="ReadWriteOnce" \
             --set resources.requests.memory=0Mi,resources.requests.cpu=0m \
             --set refdata.enabled=false \
+            --set cloudToolbox.source=archive \
             --set service.nodePort=${{ matrix.node_port }} \
             ${{ matrix.extra_args }} \
             --wait --timeout=1200s
